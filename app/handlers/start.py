@@ -1,23 +1,25 @@
 from aiogram import Router
-from aiogram.filters import CommandStart, Command
-from aiogram.types import Message
+from aiogram.filters import Command
+from aiogram.types import Message, CallbackQuery
+from aiogram.fsm.context import FSMContext
 
-router = Router(name="start_router")
+from app.keyboards.main import main_menu
+from app.states import UploadStates
+
+router = Router()
 
 
-@router.message(CommandStart())
-async def cmd_start(message: Message):
-    await message.answer(
-        f"Здарова, {message.from_user.first_name}! 👋\n"
-        f"Я твой новый бот. Напиши /help для списка команд."
+@router.message(Command('start'))
+async def cmd_start(msg: Message):
+    await msg.answer(
+        'Привет! Я парсер каталогов.\n'
+        'Жми кнопку ниже и кидай PDF — вытащу товары, цены и характеристики.',
+        reply_markup=main_menu(),
     )
 
 
-@router.message(Command("help"))
-async def cmd_help(message: Message):
-    await message.answer(
-        "Доступные команды:\n"
-        "/start — Запуск\n"
-        "/help — Это сообщение\n\n"
-        "А ещё я повторяю всё, что ты напишешь (пока что)."
-    )
+@router.callback_query(lambda c: c.data == 'upload_pdf')
+async def cb_upload_pdf(cb: CallbackQuery, state: FSMContext):
+    await state.set_state(UploadStates.waiting_pdf)
+    await cb.message.answer('📥 Жду PDF файл. Кинь его сюда.')
+    await cb.answer()
