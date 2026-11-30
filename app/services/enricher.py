@@ -24,7 +24,7 @@ async def enrich_items(items: list[dict]) -> list[dict]:
     if not to_enrich:
         return items
 
-    prompt = f"""Ты — копирайтер каталога сантехники.
+    prompt = f"""Ты — копирайтер товарных каталогов.
 Для каждого товара ниже сгенерируй title_ru (перевод названия) и description_ru (1-2 предложения).
 НЕ ВЫДУМЫВАЙ цену. НЕ ВЫДУМЫВАЙ характеристики, которых нет.
 Верни JSON: {{"items": [{{"index": int, "title_ru": str, "description_ru": str}}]}}
