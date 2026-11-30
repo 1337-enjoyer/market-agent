@@ -7,3 +7,4 @@ class UploadStates(StatesGroup):
 
 class ClarifyStates(StatesGroup):
     waiting_price = State()
+    waiting_title = State()

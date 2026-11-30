@@ -1,7 +1,10 @@
 import json
 import os
 
+from dotenv import load_dotenv
 from openai import AsyncOpenAI
+
+load_dotenv()
 
 client = AsyncOpenAI(
     api_key=os.getenv("PROXYAPI_KEY"),
@@ -16,7 +19,7 @@ async def enrich_items(items: list[dict]) -> list[dict]:
         {"index": i, "title_original": it.get(
             "title_original"), "model": it.get("model")}
         for i, it in enumerate(items)
-        if not it.get("title_ru") or not it.get("description_ru")
+        if not (it.get("description_ru") or "").strip()
     ]
     if not to_enrich:
         return items

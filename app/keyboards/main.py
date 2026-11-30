@@ -1,12 +1,12 @@
-from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 
 def main_menu() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(
-            text="📄 Загрузить PDF", callback_data="upload_pdf")],
-        [InlineKeyboardButton(
-            text="📂 Мои результаты", callback_data="list_jobs")],
+        [InlineKeyboardButton(text="📄 Загрузить PDF",
+                              callback_data="upload_pdf")],
+        [InlineKeyboardButton(text="📂 Мои результаты",
+                              callback_data="list_jobs")],
     ])
 
 
@@ -36,13 +36,58 @@ def final_actions_keyboard(job_id: str) -> InlineKeyboardMarkup:
 def jobs_list_keyboard(jobs: list[dict]) -> InlineKeyboardMarkup:
     buttons = []
     for j in jobs:
-        # job_id, дата, кол-во товаров
         date = j["created_at"][:16] if j["created_at"] else "?"
         label = f"🗂 {date} — {j['items_count']} тов."
         buttons.append([
             InlineKeyboardButton(
-                text=label,
-                callback_data=f"job:{j['job_id']}",
-            )
+                text=label, callback_data=f"job:{j['job_id']}")
         ])
     return InlineKeyboardMarkup(inline_keyboard=buttons)
+
+
+def variants_clarification_keyboard(
+        job_id: str, parent_model: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [
+            InlineKeyboardButton(
+                text="📦 Сгруппировать в одну карточку",
+                callback_data=f"groupvariants:{job_id}:{parent_model}",
+            ),
+            InlineKeyboardButton(
+                text="🔀 Оставить отдельно",
+                callback_data=f"splitvariants:{job_id}:{parent_model}",
+            ),
+        ],
+    ])
+
+
+def multi_product_clarification_keyboard(
+        job_id: str, item_index: int) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [
+            InlineKeyboardButton(
+                text="✅ Отдельный товар",
+                callback_data=f"singleproduct:{job_id}:{item_index}",
+            ),
+            InlineKeyboardButton(
+                text="🧩 Часть карточки",
+                callback_data=f"partofcard:{job_id}:{item_index}",
+            ),
+        ],
+    ])
+
+
+def missing_title_keyboard(
+        job_id: str, item_index: int) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [
+            InlineKeyboardButton(
+                text="✏️ Ввести название",
+                callback_data=f"settitle:{job_id}:{item_index}",
+            ),
+            InlineKeyboardButton(
+                text="⏭ Пропустить",
+                callback_data=f"skiptitle:{job_id}:{item_index}",
+            ),
+        ],
+    ])
