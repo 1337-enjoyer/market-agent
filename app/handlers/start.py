@@ -18,8 +18,13 @@ async def cmd_start(msg: Message):
     )
 
 
-@router.callback_query(lambda c: c.data == 'upload_pdf')
+@router.callback_query(lambda c: c.data == "upload_pdf")
 async def cb_upload_pdf(cb: CallbackQuery, state: FSMContext):
     await state.set_state(UploadStates.waiting_pdf)
-    await cb.message.answer('📥 Жду PDF файл. Кинь его сюда.')
+    await cb.message.answer(
+        "📥 Пришли PDF файлом или ссылкой.\n\n"
+        "• Файл — до 20 МБ (лимит Telegram).\n"
+        "• Если файл больше 20 МБ — загрузи на Google Drive, "
+        "открой доступ «всем, у кого есть ссылка», и пришли ссылку сюда."
+    )
     await cb.answer()
