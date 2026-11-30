@@ -37,6 +37,7 @@ Telegram-бот для автоматизации обработки товар�
 
 ## Структура проекта
 
+```text
 market-agent/
 ├── app/
 │   ├── config.py
@@ -61,6 +62,7 @@ market-agent/
 ├── .env
 ├── requirements.txt
 └── run.py
+```
 
 ---
 
