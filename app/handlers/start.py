@@ -1,7 +1,7 @@
-from aiogram import Router
+from aiogram import F, Router
 from aiogram.filters import Command
-from aiogram.types import Message, CallbackQuery
 from aiogram.fsm.context import FSMContext
+from aiogram.types import CallbackQuery, Message
 
 from app.keyboards.main import main_menu
 from app.states import UploadStates
@@ -28,3 +28,12 @@ async def cb_upload_pdf(cb: CallbackQuery, state: FSMContext):
         "открой доступ «всем, у кого есть ссылка», и пришли ссылку сюда."
     )
     await cb.answer()
+
+
+@router.message(F.text | F.photo | F.sticker | F.voice | F.video | F.audio | F.document)
+async def fallback(msg: Message):
+    await msg.answer(
+        "Привет! Я парсер каталогов.\n"
+        "Жми кнопку ниже и кидай PDF — вытащу товары, цены и характеристики.",
+        reply_markup=main_menu(),
+    )

@@ -1,21 +1,23 @@
 import asyncio
 import os
-from dotenv import load_dotenv
+
 from aiogram import Bot, Dispatcher
 from aiogram.fsm.storage.memory import MemoryStorage
+from dotenv import load_dotenv
 
-from app.handlers import start, pdf, echo
+from app.db.database import init_db
+from app.handlers import pdf, start
 
 load_dotenv()
 
 
 async def main():
+    await init_db()
     bot = Bot(token=os.getenv("BOT_TOKEN"))
     dp = Dispatcher(storage=MemoryStorage())
 
-    dp.include_router(start.router)
     dp.include_router(pdf.router)
-    dp.include_router(echo.router)
+    dp.include_router(start.router)
 
     print("Бот запущен")
     await dp.start_polling(bot)
