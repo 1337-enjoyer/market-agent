@@ -1,11 +1,20 @@
-import aiosqlite
+import json
 import os
 
-DB_PATH = "storage/market.db"
+import aiosqlite
+
+DB_PATH = os.getenv("DB_PATH", "storage/market.db")
+
+INSERT_SQL = """
+    INSERT INTO products
+       (user_id, job_id, category, model, title_original, title_ru,
+        description_ru, price_cny, variant, attributes, anomalies)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+"""
 
 
 async def init_db():
-    os.makedirs("storage", exist_ok=True)
+    os.makedirs(os.path.dirname(DB_PATH) or ".", exist_ok=True)
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute("""
             CREATE TABLE IF NOT EXISTS products (
@@ -28,35 +37,68 @@ async def init_db():
         await db.commit()
 
 
+def _row_params(user_id: int, job_id: str, item: dict) -> tuple:
+    return (
+        user_id,
+        job_id,
+        item.get("category") or "other",
+        item.get("model"),
+        item.get("title_original"),
+        item.get("title_ru"),
+        item.get("description_ru"),
+        item.get("price_cny"),
+        item.get("variant"),
+        json.dumps(item.get("attributes") or {}, ensure_ascii=False),
+        json.dumps(item.get("anomalies") or [], ensure_ascii=False),
+    )
+
+
+async def _insert_items(db, user_id: int, job_id: str,
+                        items: list[dict]) -> list[int]:
+    ids = []
+    for item in items:
+        cursor = await db.execute(INSERT_SQL, _row_params(user_id, job_id, item))
+        ids.append(cursor.lastrowid)
+    return ids
+
+
 async def save_products(
         user_id: int, job_id: str, items: list[dict]) -> list[int]:
-    """Сохраняет товары, возвращает их id в БД (для parent_id)."""
-    ids = []
+    """Сохраняет товары, возвращает их id в БД."""
     async with aiosqlite.connect(DB_PATH) as db:
+        ids = await _insert_items(db, user_id, job_id, items)
+        await db.commit()
+    return ids
+
+
+async def replace_job_products(
+        user_id: int, job_id: str, items: list[dict]) -> list[int]:
+    """Синхронизирует БД с итоговым результатом job'а и связывает варианты."""
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            "DELETE FROM products WHERE user_id = ? AND job_id = ?",
+            (user_id, job_id),
+        )
+        ids = await _insert_items(db, user_id, job_id, items)
+
+        counts: dict[str, int] = {}
         for item in items:
-            import json
-            cursor = await db.execute(
-                """INSERT INTO products
-                   (user_id, job_id, category, model, title_original, title_ru,
-                    description_ru, price_cny, variant, attributes, anomalies)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (
-                    user_id,
-                    job_id,
-                    item.get("category") or "other",
-                    item.get("model"),
-                    item.get("title_original"),
-                    item.get("title_ru"),
-                    item.get("description_ru"),
-                    item.get("price_cny"),
-                    item.get("variant"),
-                    json.dumps(item.get("attributes")
-                               or {}, ensure_ascii=False),
-                    json.dumps(item.get("anomalies")
-                               or [], ensure_ascii=False),
-                ),
-            )
-            ids.append(cursor.lastrowid)
+            pm = item.get("parent_model")
+            if pm:
+                counts[pm] = counts.get(pm, 0) + 1
+
+        parent_ids: dict[str, int] = {}
+        for idx, item in enumerate(items):
+            pm = item.get("parent_model")
+            if not pm or counts.get(pm, 0) < 2:
+                continue
+            if pm not in parent_ids:
+                parent_ids[pm] = ids[idx]
+            elif ids[idx] != parent_ids[pm]:
+                await db.execute(
+                    "UPDATE products SET parent_id = ? WHERE id = ?",
+                    (parent_ids[pm], ids[idx]),
+                )
         await db.commit()
     return ids
 

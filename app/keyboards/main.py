@@ -91,3 +91,19 @@ def missing_title_keyboard(
             ),
         ],
     ])
+
+
+def metadata_clarification_keyboard(
+        job_id: str, item_index: int) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [
+            InlineKeyboardButton(
+                text="🏷 Сгенерировать",
+                callback_data=f"genmetadata:{job_id}:{item_index}",
+            ),
+            InlineKeyboardButton(
+                text="⏭ Оставить пустыми",
+                callback_data=f"skipmetadata:{job_id}:{item_index}",
+            ),
+        ],
+    ])

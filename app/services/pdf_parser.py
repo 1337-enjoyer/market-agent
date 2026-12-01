@@ -4,17 +4,13 @@ import os
 import shutil
 
 import fitz
-from dotenv import load_dotenv
 from openai import AsyncOpenAI
 
-load_dotenv()
+from app.config import API_BASE_URL, PROXYAPI_KEY, VISION_MODEL
 
-client = AsyncOpenAI(
-    api_key=os.getenv("PROXYAPI_KEY"),
-    base_url=os.getenv("API_BASE_URL"),
-)
+client = AsyncOpenAI(api_key=PROXYAPI_KEY, base_url=API_BASE_URL)
 
-MODEL = "openai/gpt-4o"
+MODEL = VISION_MODEL
 
 PROMPT = """Ты — универсальный парсер товарных каталогов. Перед тобой страница каталога на китайском языке.
 Извлеки ВСЕ товары (модели) и верни JSON: {"items": [...]}.
@@ -27,7 +23,7 @@ PROMPT = """Ты — универсальный парсер товарных к
 - price_cny: цена в юанях (число) или null
 - category: широкая категория товара (например: "сантехника", "мебель", "электроника", "освещение", "декор", "прочее")
 - product_type: узкий тип товара (например: "унитазы", "бачки", "диваны", "наушники", "люстры")
-- attributes: объект с характеристиками
+- attributes: объект с характеристиками (если характеристик нет — пустой объект {})
 - variant: вариант (цвет и т.д.) или null
 - parent_model: если это вариант другого товара (например, T08白色 при базовом T08) — укажи базовую модель (T08), иначе null
 
@@ -45,31 +41,39 @@ async def parse_page(image_path: str) -> list[dict]:
     with open(image_path, "rb") as f:
         b64 = base64.b64encode(f.read()).decode()
 
-    response = await client.chat.completions.create(
-        model=MODEL,
-        messages=[{
-            "role": "user",
-            "content": [
-                {"type": "text", "text": PROMPT},
-                {"type": "image_url", "image_url": {
-                    "url": f"data:image/jpeg;base64,{b64}"}}
-            ]
-        }],
-        response_format={"type": "json_object"},
-        max_completion_tokens=2000,
-    )
-    data = json.loads(response.choices[0].message.content)
-    return data.get("items", [])
+    for _ in range(2):
+        response = await client.chat.completions.create(
+            model=MODEL,
+            messages=[{
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": PROMPT},
+                    {"type": "image_url", "image_url": {
+                        "url": f"data:image/jpeg;base64,{b64}"}},
+                ],
+            }],
+            response_format={"type": "json_object"},
+            max_completion_tokens=2000,
+        )
+        content = response.choices[0].message.content
+        try:
+            data = json.loads(content or "")
+        except (json.JSONDecodeError, TypeError):
+            continue
+        items = data.get("items")
+        if isinstance(items, list):
+            return items
+    return []
 
 
-async def parse_pdf(pdf_path: str, msg_id: int, progress_cb=None) -> list[dict]:
+async def parse_pdf(pdf_path: str, job_key: str, progress_cb=None) -> list[dict]:
     """Парсит все страницы PDF. Временные JPG удаляются в конце (или при ошибке)."""
     doc = fitz.open(pdf_path)
     total = len(doc)
-    pages_dir = f"storage/pages/{msg_id}"
+    pages_dir = f"storage/pages/{job_key}"
     os.makedirs(pages_dir, exist_ok=True)
 
-    all_items = []
+    all_items: list[dict] = []
     try:
         for i in range(total):
             page = doc[i]
@@ -77,7 +81,10 @@ async def parse_pdf(pdf_path: str, msg_id: int, progress_cb=None) -> list[dict]:
             img_path = f"{pages_dir}/page_{i+1}.jpg"
             pix.save(img_path)
 
-            items = await parse_page(img_path)
+            try:
+                items = await parse_page(img_path)
+            except Exception:
+                items = []
             all_items.extend(items)
 
             if progress_cb:
